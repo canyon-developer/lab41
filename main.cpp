@@ -1,4 +1,4 @@
-// COMSC 210 - Lab 40, Student Task Planner
+// COMSC 210 - Lab 41, Student Task Planner
 #include <algorithm>
 #include <fstream>
 #include <iomanip>
@@ -6,6 +6,7 @@
 #include <limits>
 #include <sstream>
 #include <string>
+#include <unordered_map>
 #include <vector>
 using namespace std;
 
@@ -18,6 +19,8 @@ public:
     int priority;       // 1 = high, 2 = medium, 3 = low
     bool completed;
 };
+
+using TaskIndex = unordered_map<int, size_t>;
 
 bool hasText(const string& value) {
     return value.find_first_not_of(" \t\r") != string::npos;
@@ -42,7 +45,7 @@ bool validDate(const string& date) {
     return day >= 1 && day <= daysInMonth[month - 1];
 }
 
-bool loadTasks(vector<Task>& tasks) {
+bool loadTasks(vector<Task>& tasks, TaskIndex& index) {
     ifstream file("tasks.txt");
     if (!file) {
         cerr << "Could not open tasks.txt. Run the planner from its project folder.\n";
@@ -63,11 +66,9 @@ bool loadTasks(vector<Task>& tasks) {
             cerr << "Could not read task on line " << lineNumber << ".\n";
             return false;
         }
-        for (const Task& saved : tasks) {
-            if (task.id == saved.id) {
-                cerr << "Duplicate task ID on line " << lineNumber << ".\n";
-                return false;
-            }
+        if (!index.emplace(task.id, tasks.size()).second) {
+            cerr << "Duplicate task ID on line " << lineNumber << ".\n";
+            return false;
         }
         tasks.push_back(task);
     }
@@ -80,17 +81,21 @@ bool loadTasks(vector<Task>& tasks) {
 
 enum class TaskView { All, Unfinished, Completed };
 
-void showTasks(const vector<Task>& tasks, TaskView view) {
+void printTask(const Task& task) {
     const string priorityNames[] = {"High", "Medium", "Low"};
+    cout << left << setw(2) << task.id << "  " << setw(9) << task.course << "  "
+         << task.dueDate << "  " << setw(8) << priorityNames[task.priority - 1] << "  "
+         << setw(6) << (task.completed ? "Done" : "Open") << "  " << task.title << '\n';
+}
+
+void showTasks(const vector<Task>& tasks, TaskView view) {
     cout << "\nID  Course     Due date    Priority  Status  Title\n";
     int shown = 0;
     for (const Task& task : tasks) {
         if ((view == TaskView::Unfinished && task.completed) ||
             (view == TaskView::Completed && !task.completed))
             continue;
-        cout << left << setw(2) << task.id << "  " << setw(9) << task.course << "  "
-             << task.dueDate << "  " << setw(8) << priorityNames[task.priority - 1] << "  "
-             << setw(6) << (task.completed ? "Done" : "Open") << "  " << task.title << '\n';
+        printTask(task);
         ++shown;
     }
     cout << shown << (shown == 1 ? " task shown.\n" : " tasks shown.\n");
@@ -106,7 +111,26 @@ bool readText(const string& prompt, string& value) {
     return false;
 }
 
-void addTask(vector<Task>& tasks) {
+Task* findTask(vector<Task>& tasks, const TaskIndex& index) {
+    string input;
+    if (!readText("Task ID: ", input))
+        return nullptr;
+    istringstream row(input);
+    int id;
+    char extra;
+    if (!(row >> id) || id < 1 || (row >> extra)) {
+        cout << "Please enter a positive whole-number ID.\n";
+        return nullptr;
+    }
+    auto match = index.find(id);
+    if (match == index.end()) {
+        cout << "Task ID " << id << " was not found.\n";
+        return nullptr;
+    }
+    return &tasks[match->second];
+}
+
+void addTask(vector<Task>& tasks, TaskIndex& index) {
     int largestId = 0;
     for (const Task& saved : tasks)
         largestId = max(largestId, saved.id);
@@ -137,12 +161,14 @@ void addTask(vector<Task>& tasks) {
     }
     task.priority = stoi(priority);
     tasks.push_back(task);
+    index.emplace(task.id, tasks.size() - 1);
     cout << "Added task " << task.id << " for this session.\n";
 }
 
 int main() {
     vector<Task> tasks;
-    if (!loadTasks(tasks))
+    TaskIndex index;
+    if (!loadTasks(tasks, index))
         return 1;
 
     cout << "Student Task Planner\nLoaded " << tasks.size() << " tasks.\n";
@@ -160,8 +186,13 @@ int main() {
         else if (choice == "3")
             showTasks(tasks, TaskView::Completed);
         else if (choice == "4")
-            addTask(tasks);
-        else if (choice.size() == 1 && choice >= "5" && choice <= "9")
+            addTask(tasks, index);
+        else if (choice == "5") {
+            const Task* task = findTask(tasks, index);
+            if (task)
+                printTask(*task);
+        }
+        else if (choice.size() == 1 && choice >= "6" && choice <= "9")
             cout << "coming soon\n";
         else
             cout << "Please choose a number from 0 to 9.\n";
