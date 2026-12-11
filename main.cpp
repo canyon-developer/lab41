@@ -4,6 +4,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <queue>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -190,6 +191,30 @@ void completeTask(Task& task) {
     cout << "Completed task " << task.id << ".\n";
 }
 
+struct TaskCompare {
+    bool operator()(const Task& a, const Task& b) const {
+        if (a.dueDate != b.dueDate)
+            return a.dueDate > b.dueDate;
+        if (a.priority != b.priority)
+            return a.priority > b.priority;
+        return a.id > b.id;
+    }
+};
+
+void recommendTask(const vector<Task>& tasks) {
+    priority_queue<Task, vector<Task>, TaskCompare> upcoming;
+    for (const Task& task : tasks) {
+        if (!task.completed)
+            upcoming.push(task);
+    }
+    if (upcoming.empty()) {
+        cout << "No unfinished tasks.\n";
+        return;
+    }
+    cout << "Recommended next task:\n";
+    printTask(upcoming.top());
+}
+
 int main() {
     vector<Task> tasks;
     TaskIndex index;
@@ -222,7 +247,9 @@ int main() {
                 editTask(*task);
             else
                 completeTask(*task);
-        } else if (choice == "8" || choice == "9")
+        } else if (choice == "8")
+            recommendTask(tasks);
+        else if (choice == "9")
             cout << "coming soon\n";
         else
             cout << "Please choose a number from 0 to 9.\n";
