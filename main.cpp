@@ -130,6 +130,28 @@ Task* findTask(vector<Task>& tasks, const TaskIndex& index) {
     return &tasks[match->second];
 }
 
+bool readTaskDetails(Task& task) {
+    if (!readText("Title: ", task.title) || !readText("Course: ", task.course))
+        return false;
+    while (true) {
+        if (!readText("Due date (YYYY-MM-DD): ", task.dueDate))
+            return false;
+        if (validDate(task.dueDate))
+            break;
+        cout << "Please enter a valid calendar date.\n";
+    }
+    string priority;
+    while (true) {
+        if (!readText("Priority (1 = high, 2 = medium, 3 = low): ", priority))
+            return false;
+        if (priority == "1" || priority == "2" || priority == "3")
+            break;
+        cout << "Please enter 1, 2, or 3.\n";
+    }
+    task.priority = stoi(priority);
+    return true;
+}
+
 void addTask(vector<Task>& tasks, TaskIndex& index) {
     int largestId = 0;
     for (const Task& saved : tasks)
@@ -142,27 +164,30 @@ void addTask(vector<Task>& tasks, TaskIndex& index) {
     Task task;
     task.id = largestId + 1;
     task.completed = false;
-    if (!readText("Title: ", task.title) || !readText("Course: ", task.course))
+    if (!readTaskDetails(task))
         return;
-    while (true) {
-        if (!readText("Due date (YYYY-MM-DD): ", task.dueDate))
-            return;
-        if (validDate(task.dueDate))
-            break;
-        cout << "Please enter a valid calendar date.\n";
-    }
-    string priority;
-    while (true) {
-        if (!readText("Priority (1 = high, 2 = medium, 3 = low): ", priority))
-            return;
-        if (priority == "1" || priority == "2" || priority == "3")
-            break;
-        cout << "Please enter 1, 2, or 3.\n";
-    }
-    task.priority = stoi(priority);
     tasks.push_back(task);
     index.emplace(task.id, tasks.size() - 1);
     cout << "Added task " << task.id << " for this session.\n";
+}
+
+void editTask(Task& task) {
+    printTask(task);
+    cout << "Enter the updated title, course, due date, and priority.\n";
+    Task updated = task;
+    if (readTaskDetails(updated)) {
+        task = updated;
+        cout << "Updated task " << task.id << ".\n";
+    }
+}
+
+void completeTask(Task& task) {
+    if (task.completed) {
+        cout << "Task " << task.id << " is already complete.\n";
+        return;
+    }
+    task.completed = true;
+    cout << "Completed task " << task.id << ".\n";
 }
 
 int main() {
@@ -187,12 +212,17 @@ int main() {
             showTasks(tasks, TaskView::Completed);
         else if (choice == "4")
             addTask(tasks, index);
-        else if (choice == "5") {
-            const Task* task = findTask(tasks, index);
-            if (task)
+        else if (choice == "5" || choice == "6" || choice == "7") {
+            Task* task = findTask(tasks, index);
+            if (!task)
+                continue;
+            if (choice == "5")
                 printTask(*task);
-        }
-        else if (choice.size() == 1 && choice >= "6" && choice <= "9")
+            else if (choice == "6")
+                editTask(*task);
+            else
+                completeTask(*task);
+        } else if (choice == "8" || choice == "9")
             cout << "coming soon\n";
         else
             cout << "Please choose a number from 0 to 9.\n";
